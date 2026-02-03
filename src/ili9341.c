@@ -25,7 +25,7 @@
 #define PIN_DISPLAY_RST PA_8
 #endif
 
-#define DISPLAY_CFG0 0x00000008 // connector on the right of the screen
+#define DISPLAY_CFG0 0x01000008 // connector on the right of the screen
 //#define DISPLAY_CFG0 0x000000C8 // connector on the left of the screen
 #define DISPLAY_CFG1 0x000010ff
 
@@ -126,6 +126,8 @@ static const uint8_t initCmds[] = {
     0x31, 0xC1, 0x48, 0x08, 0x0F, 0x0C, 0x31, 0x36, 0x0F,
   ILI9341_SLPOUT  , 0x80,                // Exit Sleep
     120,
+  ILI9341_INVOFF , 0,                   // Explicitly disable inversion
+
   ILI9341_DISPON  , 0x80,                // Display on
     120,
   0x00, 0x00,                                // End of list
@@ -263,10 +265,14 @@ void screen_init() {
     configure(madctl, frmctr1);
     setAddrWindow(offX, offY, CFG(DISPLAY_WIDTH), CFG(DISPLAY_HEIGHT));
 
-    if (cfg0 & 0x1000000) {
+        if (cfg0 & 0x1000000) {
         cmdBuf[0] = ILI9341_INVON;
-        sendCmd(cmdBuf, 1);
+    } else {
+        cmdBuf[0] = ILI9341_INVOFF;
     }
+    sendCmd(cmdBuf, 1);
+
+    
 }
 
 /*
