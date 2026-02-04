@@ -26,11 +26,13 @@
 #endif
 
 #define DISPLAY_CFG0 0x01000008 // connector on the right of the screen
-//#define DISPLAY_CFG0 0x000000C8 // connector on the left of the screen
+//#define DISPLAY_CFG0 0x010000C8 // connector on the left of the screen
 #define DISPLAY_CFG1 0x000010ff
 
 #define DISPLAY_WIDTH 320
 #define DISPLAY_HEIGHT 240
+#define DISPLAY_MAX_BRIGHTNESS 0
+#define DISPLAY_PWM_PERIOD 255
 
 #define ILI9341_NOP 0x00     ///< No-op register
 #define ILI9341_SWRESET 0x01 ///< Software reset register
@@ -96,6 +98,7 @@ static uint8_t dataBuf[244 * 3];
 static uint32_t bytesPerColumn;
 
 static void transfer(void *ptr, uint32_t len);
+void screen_clear_black(void);
 
 #define DELAY 0x80
 
@@ -127,7 +130,6 @@ static const uint8_t initCmds[] = {
   ILI9341_SLPOUT  , 0x80,                // Exit Sleep
     120,
   ILI9341_INVOFF , 0,                   // Explicitly disable inversion
-
   ILI9341_DISPON  , 0x80,                // Display on
     120,
   0x00, 0x00,                                // End of list
@@ -212,8 +214,11 @@ void screen_sleep() {
 }
 
 void screen_set_backlight(int level) {
+    if (level < 0)
+        level = 0;
+    if (level > DISPLAY_MAX_BRIGHTNESS)
+        level = DISPLAY_MAX_BRIGHTNESS;
     pwm_set_duty(level);
-    // pin_set(CFG(PIN_DISPLAY_BL), level > 0);
 }
 
 void screen_init() {
@@ -265,14 +270,15 @@ void screen_init() {
     configure(madctl, frmctr1);
     setAddrWindow(offX, offY, CFG(DISPLAY_WIDTH), CFG(DISPLAY_HEIGHT));
 
-        if (cfg0 & 0x1000000) {
+    if (cfg0 & 0x1000000) {
         cmdBuf[0] = ILI9341_INVON;
     } else {
         cmdBuf[0] = ILI9341_INVOFF;
     }
     sendCmd(cmdBuf, 1);
 
-    
+    // Clear any stale frame data left in LCD GRAM after MCU reset.
+    screen_clear_black();
 }
 
 /*
@@ -307,7 +313,7 @@ static const uint8_t colorBytes[16] = {
 };
 
 #ifdef PROTO_V2
-#define BSRR_FOR(x) (0x1f070000 | ((x)&0x07) | (((x) >> 3) << 8))
+#define BSRR_FOR(x) (0x1f070000 | ((x) & 0x07) | (((x) >> 3) << 8))
 #define MASK_ACTIVE 0x80000000
 #define MASK_IDLE 0x8000
 #define PORT GPIOA
@@ -409,6 +415,28 @@ static const uint32_t palette[] = {
     0x91463d, // 14
     0x000000, // 15
 };
+
+void screen_clear_black(void) {
+    // Ensure palette is set so index 0 maps to black.
+    screen_send_palette(palette);
+
+    const int logical_w = DISPLAY_WIDTH / 2;
+    const int logical_h = DISPLAY_HEIGHT / 2;
+    const uint32_t total_words = (uint32_t)(logical_w * logical_h) >> 3;
+
+    screen_start_pixels(0, 0, logical_w, logical_h);
+
+    memset(dataBuf, 0, sizeof(dataBuf));
+    const uint32_t chunk_words = (uint32_t)(sizeof(dataBuf) / 4);
+    uint32_t *clear_buf = (uint32_t *)dataBuf;
+
+    uint32_t remaining = total_words;
+    while (remaining) {
+        uint32_t n = remaining > chunk_words ? chunk_words : remaining;
+        screen_send_indexed(clear_buf, n);
+        remaining -= n;
+    }
+}
 
 void screen_stripes() {
     static uint32_t line[64 / 4];

@@ -223,6 +223,24 @@ static const uint32_t palette[] = {
     0x000000, // 15
 };
 
+void screen_clear_black(void) {
+    screen_send_palette(palette);
+
+    const uint32_t total_words = (uint32_t)(DISPLAY_WIDTH * DISPLAY_HEIGHT) >> 3;
+    screen_start_pixels(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+
+    uint32_t zeros[16];
+    memset(zeros, 0, sizeof(zeros));
+    const uint32_t chunk_words = (uint32_t)(sizeof(zeros) / sizeof(zeros[0]));
+
+    uint32_t remaining = total_words;
+    while (remaining) {
+        uint32_t n = remaining > chunk_words ? chunk_words : remaining;
+        screen_send_indexed(zeros, n);
+        remaining -= n;
+    }
+}
+
 void screen_stripes() {
     static uint32_t line[64 / 4];
     screen_send_palette(palette);

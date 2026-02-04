@@ -48,7 +48,7 @@ static void tick() {
 void screen_stripes(void);
 
 void show_test_screen(void) {
-  screen_set_backlight(255);
+    screen_set_backlight(255);
     screen_stripes();
     while(1);
 }
@@ -65,7 +65,7 @@ int main(void) {
 
     jdspi_init();
 
-    // show_test_screen();
+    //show_test_screen();
 
     uint64_t lastBlink = tim_get_micros();
     while (1) {

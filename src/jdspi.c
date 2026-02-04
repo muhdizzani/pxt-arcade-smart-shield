@@ -30,6 +30,7 @@ static bool abort_req, anyPkts;
 static volatile PFrame pendingPkt, pendingPkt2, currPkt;
 static uint64_t lastPktTime;
 static uint32_t disconnectedCycles;
+static bool sck_high_seen;
 bool jdspi_is_connected;
 
 static void not_ready() {
@@ -205,15 +206,22 @@ void jdspi_process() {
             if (!anyPkts)
                 jdspi_disconnected();
         } else if (jdspi_is_connected && now - lastPktTime > 50000) {
-            if (spis_seems_connected())
+            if (spis_seems_connected()) {
                 disconnectedCycles = 0;
-            else
+            } else {
                 disconnectedCycles++;
+                sck_high_seen = true;
+            }
             if (disconnectedCycles > 1000) {
                 setConnected(false);
             }
         }
         return;
+    }
+
+    if (sck_high_seen) {
+        sck_high_seen = false;
+        screen_clear_black();
     }
 
     if (!anyPkts) {

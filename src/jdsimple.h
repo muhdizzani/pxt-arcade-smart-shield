@@ -93,6 +93,7 @@ void screen_stripes();
 void screen_send_indexed(const uint32_t *src, uint32_t numwords);
 void screen_send_palette(const uint32_t *palette);
 void screen_start_pixels(int x, int y, int w, int h);
+void screen_clear_black();
 void screen_set_backlight(int level);
 void screen_sleep();
 
