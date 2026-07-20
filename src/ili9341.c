@@ -26,8 +26,8 @@
 #endif
 
 #define DISPLAY_CFG0 0x01000008 // connector on the right of the screen
-//#define DISPLAY_CFG0 0x000000C8 // connector on the left of the screen
-#define DISPLAY_CFG1 0x000010ff
+// #define DISPLAY_CFG0 0x00000008 // connector on the left of the screen
+#define DISPLAY_CFG1 0x000018ff // keep this — the line/artifact fix, unrelated to color
 
 #define DISPLAY_WIDTH 320
 #define DISPLAY_HEIGHT 240
@@ -86,7 +86,7 @@
 
 #define ILI9341_GMCTRP1 0xE0 ///< Positive Gamma Correction
 #define ILI9341_GMCTRN1 0xE1 ///< Negative Gamma Correction
-//#define ILI9341_PWCTR6     0xFC
+// #define ILI9341_PWCTR6     0xFC
 
 #define CFG(x) x
 
@@ -109,28 +109,39 @@ static const uint8_t initCmds[] = {
   0xCB, 5, 0x39, 0x2C, 0x00, 0x34, 0x02,
   0xF7, 1, 0x20,
   0xEA, 2, 0x00, 0x00,
-  ILI9341_PWCTR1  , 1, 0x23,             // Power control VRH[5:0]
+  ILI9341_PWCTR1  , 1, 0x25,             // Power control VRH[5:0]
   ILI9341_PWCTR2  , 1, 0x10,             // Power control SAP[2:0];BT[3:0]
-  ILI9341_VMCTR1  , 2, 0x3e, 0x28,       // VCM control
-  ILI9341_VMCTR2  , 1, 0x86,             // VCM control2
-  ILI9341_MADCTL  , 1, 0x08,             // Memory Access Control
+  ILI9341_VMCTR1  , 2, 0x3F, 0x51,       // VCM control
+  ILI9341_VMCTR2  , 1, 0xB0,             // VCM control2
+  ILI9341_MADCTL  , 1, 0x28,             // Memory Access Control
   ILI9341_VSCRSADD, 1, 0x00,             // Vertical scroll zero
   ILI9341_PIXFMT  , 1, 0x55,
   ILI9341_FRMCTR1 , 2, 0x00, 0x18,
   ILI9341_DFUNCTR , 3, 0x08, 0x82, 0x27, // Display Function Control
   0xF2, 1, 0x00,                         // 3Gamma Function Disable
-  ILI9341_GAMMASET , 1, 0x01,             // Gamma curve selected
-  ILI9341_GMCTRP1 , 15, 0x0F, 0x31, 0x2B, 0x0C, 0x0E, 0x08, // Set Gamma
-    0x4E, 0xF1, 0x37, 0x07, 0x10, 0x03, 0x0E, 0x09, 0x00,
-  ILI9341_GMCTRN1 , 15, 0x00, 0x0E, 0x14, 0x03, 0x11, 0x07, // Set Gamma
-    0x31, 0xC1, 0x48, 0x08, 0x0F, 0x0C, 0x31, 0x36, 0x0F,
+  ILI9341_GAMMASET , 1, 0x02,            // Gamma curve selected
+//   ILI9341_GMCTRP1 , 15, 0x0F, 0x31, 0x2B, 0x0C, 0x0E, 0x08, // Set Gamma
+//     0x4E, 0xF1, 0x37, 0x07, 0x10, 0x03, 0x0E, 0x09, 0x00,
+//   ILI9341_GMCTRN1 , 15, 0x00, 0x0E, 0x14, 0x03, 0x11, 0x07, // Set Gamma
+//     0x31, 0xC1, 0x48, 0x08, 0x0F, 0x0C, 0x31, 0x36, 0x0F,
+ILI9341_GMCTRP1, 15,
+0x0F, 0x26, 0x24, 0x0B,
+0x0E, 0x09, 0x54, 0xA8,
+0x46, 0x0C, 0x18, 0x09,
+0x16, 0x14, 0x0F,
+
+ILI9341_GMCTRN1, 15,
+0x00, 0x19, 0x1B, 0x04,
+0x10, 0x07, 0x2A, 0x47,
+0x39, 0x03, 0x06, 0x06,
+0x30, 0x37, 0x0F,
   ILI9341_SLPOUT  , 0x80,                // Exit Sleep
     120,
-  ILI9341_INVOFF , 0,                   // Explicitly disable inversion
+  ILI9341_INVOFF , 0,                    // Explicitly disable inversion
 
   ILI9341_DISPON  , 0x80,                // Display on
     120,
-  0x00, 0x00,                                // End of list
+  0x00, 0x00,                            // End of list
 };
 // clang-format on
 
@@ -265,14 +276,12 @@ void screen_init() {
     configure(madctl, frmctr1);
     setAddrWindow(offX, offY, CFG(DISPLAY_WIDTH), CFG(DISPLAY_HEIGHT));
 
-        if (cfg0 & 0x1000000) {
+    if (cfg0 & 0x1000000) {
         cmdBuf[0] = ILI9341_INVON;
     } else {
         cmdBuf[0] = ILI9341_INVOFF;
     }
     sendCmd(cmdBuf, 1);
-
-    
 }
 
 /*
@@ -307,7 +316,7 @@ static const uint8_t colorBytes[16] = {
 };
 
 #ifdef PROTO_V2
-#define BSRR_FOR(x) (0x1f070000 | ((x)&0x07) | (((x) >> 3) << 8))
+#define BSRR_FOR(x) (0x1f070000 | ((x) & 0x07) | (((x) >> 3) << 8))
 #define MASK_ACTIVE 0x80000000
 #define MASK_IDLE 0x8000
 #define PORT GPIOA
